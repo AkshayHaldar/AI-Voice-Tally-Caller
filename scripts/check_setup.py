@@ -21,8 +21,8 @@ SRC_DIR = PROJECT_ROOT / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from dani_voice.config import ConfigurationError, Settings, load_settings  # noqa: E402
-from dani_voice.utils.logger import get_logger  # noqa: E402
+from dani_voice.config import ConfigurationError, Settings, load_settings
+from dani_voice.utils.logger import get_logger
 
 logger = get_logger("dani_voice.check_setup")
 REQUEST_TIMEOUT_SEC = 12.0

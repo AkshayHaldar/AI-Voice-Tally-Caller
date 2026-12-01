@@ -44,7 +44,21 @@ python scripts/check_setup.py
 
 This runs one minimal test request against each configured key (Gemini, NVIDIA NIM, Sarvam, Google Sheets, and Telephony) and prints `PASS` / `FAIL` / `SKIP` per provider.
 
-### 4. Run unit tests
+### 4. Run the text conversation simulator (Riya)
+
+Test the full Hinglish/Hindi/English conversation brain, tool calling, guardrails, and HOT/WARM/COLD lead scoring in text mode:
+
+```powershell
+python scripts/chat_sim.py
+```
+
+Or run offline without API calls using `--mock`:
+
+```powershell
+python scripts/chat_sim.py --mock
+```
+
+### 5. Run unit tests
 
 ```powershell
 python -m unittest discover -s tests -v

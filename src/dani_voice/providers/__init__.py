@@ -11,6 +11,8 @@ from dani_voice.providers.base import (
     STTProvider,
     STTResult,
     TelephonyProvider,
+    ToolCall,
+    ToolDefinition,
     TTSProvider,
     TTSResult,
 )
@@ -28,4 +30,6 @@ __all__ = [
     "TTSProvider",
     "TTSResult",
     "TelephonyProvider",
+    "ToolCall",
+    "ToolDefinition",
 ]

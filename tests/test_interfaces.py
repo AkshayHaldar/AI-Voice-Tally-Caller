@@ -10,9 +10,9 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from dani_voice.models.lead import Lead  # noqa: E402
-from dani_voice.models.property import PropertyProject  # noqa: E402
-from dani_voice.providers.base import (  # noqa: E402
+from dani_voice.models.lead import Lead
+from dani_voice.models.property import PropertyProject
+from dani_voice.providers.base import (
     LeadStore,
     LLMProvider,
     Notifier,

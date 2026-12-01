@@ -52,10 +52,15 @@ class LeadQualification(BaseModel):
     intent: Literal["self_use", "investment"] | None = None
     property_type: Literal["flat", "plot", "villa", "commercial"] | None = None
     configuration: str | None = None
+    property_type_bhk: str | None = None
     preferred_locations: list[str] = Field(default_factory=list)
     budget_min_lakhs: float | None = None
     budget_max_lakhs: float | None = None
+    budget_display: str | None = None
     timeline_months: int | None = None
+    timeline_display: str | None = None
+    home_loan_needed: bool | None = None
+    lead_score: Literal["HOT", "WARM", "COLD"] | None = None
     notes: str | None = None
 
 
