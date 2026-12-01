@@ -1,0 +1,17 @@
+[
+  {
+    "project_id": "dani_gn_west_sector1",
+    "name": "Dani Residency Greater Noida West (Sample Record)",
+    "micro_market": "Greater Noida West, Sector 1",
+    "property_types": ["flat"],
+    "configurations": ["2BHK", "3BHK"],
+    "starting_price_display": null,
+    "rera_number": null,
+    "possession_status": null,
+    "highlights": [
+      "Located near Greater Noida West Sector 1 road network",
+      "Replace sample details with verified Dani Enterprises project facts before production"
+    ],
+    "site_visit_address": "Dani Enterprises Site Office, Sector 1, Greater Noida West"
+  }
+]

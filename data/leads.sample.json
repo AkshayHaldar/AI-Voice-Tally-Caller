@@ -1,0 +1,49 @@
+[
+  {
+    "lead_id": "lead_gn_sample_001",
+    "created_at": "2026-12-01T10:00:00+05:30",
+    "updated_at": "2026-12-01T10:00:00+05:30",
+    "contact": {
+      "full_name": "Rahul Sharma",
+      "phone_e164": "+919876543210",
+      "phone_masked": "+91-98XXXXXX10",
+      "preferred_language": "hinglish"
+    },
+    "source": {
+      "channel": "website",
+      "enquiry_project_id": "dani_gn_west_sector1",
+      "campaign": "greater_noida_sample"
+    },
+    "compliance": {
+      "consent_to_call": true,
+      "dnd": false,
+      "dnd_reason": null,
+      "dnd_updated_at": null
+    },
+    "qualification": {
+      "status": "new",
+      "intent": null,
+      "property_type": null,
+      "configuration": null,
+      "preferred_locations": [],
+      "budget_min_lakhs": null,
+      "budget_max_lakhs": null,
+      "timeline_months": null,
+      "notes": null
+    },
+    "site_visit": {
+      "booked": false,
+      "project_id": null,
+      "preferred_date": null,
+      "preferred_time_window": null,
+      "assigned_manager": null,
+      "confirmation_sent": false
+    },
+    "dial_stats": {
+      "attempt_count": 0,
+      "last_attempt_at": null,
+      "next_retry_at": null,
+      "last_call_id": null
+    }
+  }
+]
