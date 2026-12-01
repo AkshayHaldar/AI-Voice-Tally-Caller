@@ -8,16 +8,16 @@ import logging
 import sys
 import tempfile
 import unittest
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from dani_voice.models.call import CallAuditLog, CallState, TurnRecord  # noqa: E402
-from dani_voice.utils.logger import PhoneMaskingFilter, write_call_audit_log  # noqa: E402
-from dani_voice.utils.masking import mask_phone, scrub_phones_in_text  # noqa: E402
+from dani_voice.models.call import CallAuditLog, CallState, TurnRecord
+from dani_voice.utils.logger import PhoneMaskingFilter, write_call_audit_log
+from dani_voice.utils.masking import mask_phone, scrub_phones_in_text
 
 
 class MaskingAndLoggerTests(unittest.TestCase):
@@ -53,7 +53,7 @@ class MaskingAndLoggerTests(unittest.TestCase):
         self.assertIn("+91-98XXXXXX10", output)
 
     def test_write_call_audit_log_masks_transcript(self) -> None:
-        now = datetime(2026, 12, 1, 15, 0, tzinfo=timezone.utc)
+        now = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
         audit = CallAuditLog(
             call_id="call_test_01",
             lead_id="lead_01",

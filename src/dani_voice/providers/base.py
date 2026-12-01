@@ -23,6 +23,23 @@ class STTResult(BaseModel):
     estimated_cost_usd: float = 0.0
 
 
+class ToolDefinition(BaseModel):
+    """Provider-agnostic function/tool schema declaration."""
+
+    name: str
+    description: str
+    parameters: dict[str, Any] = Field(default_factory=dict)
+
+
+class ToolCall(BaseModel):
+    """Normalized function/tool invocation emitted by an LLM provider."""
+
+    name: str
+    arguments: dict[str, Any] = Field(default_factory=dict)
+    call_id: str | None = None
+    thought_signature: str | None = None
+
+
 class LLMRequest(BaseModel):
     """Normalized request payload sent to any LLM backend."""
 
@@ -31,14 +48,16 @@ class LLMRequest(BaseModel):
     conversation_history: list[ChatMessage] = Field(default_factory=list)
     grounded_facts: list[dict[str, Any]] = Field(default_factory=list)
     lead_context: dict[str, Any] = Field(default_factory=dict)
+    tools: list[ToolDefinition] = Field(default_factory=list)
     preferred_language: Literal["hi", "en", "hinglish"] = "hinglish"
-    max_tokens: int = 120
+    max_tokens: int = 180
 
 
 class LLMResponse(BaseModel):
     """Normalized structured output returned by an LLM backend."""
 
-    reply_text: str
+    reply_text: str = ""
+    tool_calls: list[ToolCall] = Field(default_factory=list)
     intent: Literal[
         "answer",
         "ask_property_info",

@@ -20,7 +20,7 @@ def _parse_dotenv_file(env_path: Path) -> dict[str, str]:
     if not env_path.is_file():
         return {}
     try:
-        from dotenv import dotenv_values  # type: ignore[import-not-found]
+        from dotenv import dotenv_values
 
         raw = dotenv_values(env_path)
         return {k: v for k, v in raw.items() if k and v is not None}

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -57,7 +57,7 @@ def write_call_audit_log(
     base_dir: Path | str = Path("logs/calls"),
 ) -> Path:
     """Persist a completed call audit record as JSONL after scrubbing any PII in text fields."""
-    date_folder = (audit_log.started_at or datetime.now(timezone.utc)).strftime("%Y-%m-%d")
+    date_folder = (audit_log.started_at or datetime.now(UTC)).strftime("%Y-%m-%d")
     target_dir = Path(base_dir) / date_folder
     target_dir.mkdir(parents=True, exist_ok=True)
 

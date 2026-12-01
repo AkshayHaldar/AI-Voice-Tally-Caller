@@ -29,10 +29,13 @@ CallDirection = Literal["outbound", "inbound"]
 
 
 class ChatMessage(BaseModel):
-    """Single message entry passed to an LLM provider."""
+    """Single message entry passed to an LLM provider, supporting tool calls and results."""
 
-    role: Literal["system", "user", "assistant"]
-    content: str
+    role: Literal["system", "user", "assistant", "tool"]
+    content: str = ""
+    tool_calls: list[dict[str, object]] = Field(default_factory=list)
+    tool_name: str | None = None
+    tool_response: dict[str, object] | None = None
 
 
 class LatencyMetrics(BaseModel):

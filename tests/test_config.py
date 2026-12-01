@@ -11,7 +11,7 @@ SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from dani_voice.config import ConfigurationError, load_settings  # noqa: E402
+from dani_voice.config import ConfigurationError, load_settings
 
 
 class ConfigTests(unittest.TestCase):
