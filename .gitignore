@@ -39,6 +39,11 @@ htmlcov/
 logs/*
 !logs/.gitkeep
 data/tts_samples/
+data/*.csv
+!data/*.sample.csv
+data/*.jsonl
+data/*.local.json
+data/transcripts/
 *.db
 *.sqlite3
 secrets/

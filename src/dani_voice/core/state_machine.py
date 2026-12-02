@@ -274,13 +274,55 @@ class ConversationStateMachine:
     turn_count: int = 0
 
     def opening_message(self) -> str:
-        """Build Riya's mandatory opening greeting, AI disclosure, and 2-min permission ask."""
+        """Build Riya's mandatory opening greeting, AI disclosure, and 2-min permission ask.
+
+        Uses only verified CSV/lead facts (`name` and `enquiry_property`) when available.
+        """
         self.state = CallState.GREETING_AND_DISCLOSURE
         self.disclosure_delivered = True
-        self.language = "hinglish"
+        pref = self.lead.contact.preferred_language
+        self.language = pref if pref in {"hi", "en", "hinglish"} else "hinglish"
+
+        raw_name = (self.lead.contact.full_name or "").strip()
+        first_name = ""
+        if raw_name and raw_name.lower() not in {"lead", "unknown", "caller"}:
+            first_name = raw_name.split()[0]
+
+        enquiry_prop = (self.lead.source.enquiry_property or "").strip()
+
+        if self.language == "en":
+            greet = f"Hello {first_name}!" if first_name else "Hello!"
+            about = (
+                f"your enquiry for {enquiry_prop}"
+                if enquiry_prop
+                else "your property enquiry"
+            )
+            return (
+                f"{greet} I am Riya, an automated assistant calling from Dani Enterprises. "
+                f"May I take two minutes to speak with you about {about}?"
+            )
+
+        if self.language == "hi":
+            greet = f"नमस्ते {first_name} जी!" if first_name else "नमस्ते!"
+            about = (
+                f"{enquiry_prop} प्रॉपर्टी की जानकारी"
+                if enquiry_prop
+                else "आपकी प्रॉपर्टी की जानकारी"
+            )
+            return (
+                f"{greet} मैं रिया हूँ, Dani Enterprises से automated assistant। "
+                f"क्या {about} पर दो मिनट बात हो सकती है?"
+            )
+
+        greet = f"Namaste {first_name} ji!" if first_name else "Namaste!"
+        about = (
+            f"aapki {enquiry_prop} property enquiry"
+            if enquiry_prop
+            else "aapki property enquiry"
+        )
         return (
-            "Namaste! Main Riya hoon, Dani Enterprises se automated assistant. "
-            "Kya aapki property enquiry par do minute baat ho sakti hai?"
+            f"{greet} Main Riya hoon, Dani Enterprises se automated assistant. "
+            f"Kya {about} par do minute baat ho sakti hai?"
         )
 
     def missing_fields(self) -> list[str]:

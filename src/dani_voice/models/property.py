@@ -18,3 +18,8 @@ class PropertyProject(BaseModel):
     possession_status: str | None = None
     highlights: list[str] = Field(default_factory=list)
     site_visit_address: str | None = None
+    size_sqft: str | None = None
+    price_min: float | None = None
+    price_max: float | None = None
+    amenities: list[str] = Field(default_factory=list)
+    status: str | None = None

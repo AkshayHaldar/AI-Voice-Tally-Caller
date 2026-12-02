@@ -50,7 +50,7 @@ class Settings(BaseModel):
     stt_fallback_provider: Literal["sarvam", "google", "nvidia_nim", "mock", "none"] = "google"
     tts_fallback_provider: Literal["sarvam", "google", "nvidia_nim", "mock", "none"] = "google"
     lead_store_provider: Literal["google_sheets", "local_json", "webhook"] = "google_sheets"
-    notifier_provider: Literal["console", "webhook"] = "console"
+    notifier_provider: Literal["none", "console", "smtp", "telegram", "webhook"] = "console"
     telephony_provider: Literal["exotel", "twilio", "mock"] = "mock"
 
     # LLM credentials
@@ -91,8 +91,31 @@ class Settings(BaseModel):
     telephony_webhook_secret: str = ""
 
     # Notifier settings
+    alerts_enabled: bool = True
+    alert_include_full_phone: bool = False
+    warm_digest_enabled: bool = True
     notifier_webhook_url: str = ""
     manager_default_name: str = "Sales Manager"
+
+    # SMTP email alert settings
+    smtp_host: str = ""
+    smtp_port: int = Field(default=587, ge=1, le=65535)
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_use_tls: bool = True
+    alert_recipient_email: str = ""
+
+    # Optional Telegram alert settings
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
+    # Local storage paths
+    sqlite_db_path: str = "data/leads.db"
+    dnc_csv_path: str = "data/dnc.csv"
+    transcripts_dir: str = "data/transcripts"
+    leads_backup_path: str = "data/leads_backup.jsonl"
+    leads_json_path: str = "data/leads.local.json"
 
     # Operational & safety limits
     audio_sample_rate: Literal[8000, 16000] = 16000
@@ -150,8 +173,25 @@ class Settings(BaseModel):
                     f"GOOGLE_SERVICE_ACCOUNT_JSON_PATH file not found at '{sa_path}'"
                 )
 
-        if self.notifier_provider == "webhook" and not self.notifier_webhook_url.strip():
-            missing.append("NOTIFIER_WEBHOOK_URL (required when NOTIFIER_PROVIDER=webhook)")
+        if self.alerts_enabled:
+            if self.notifier_provider == "webhook" and not self.notifier_webhook_url.strip():
+                missing.append("NOTIFIER_WEBHOOK_URL (required when NOTIFIER_PROVIDER=webhook)")
+            elif self.notifier_provider == "smtp":
+                if not self.smtp_host.strip():
+                    missing.append("SMTP_HOST (required when NOTIFIER_PROVIDER=smtp)")
+                if not self.alert_recipient_email.strip():
+                    missing.append(
+                        "ALERT_RECIPIENT_EMAIL (required when NOTIFIER_PROVIDER=smtp)"
+                    )
+            elif self.notifier_provider == "telegram":
+                if not self.telegram_bot_token.strip():
+                    missing.append(
+                        "TELEGRAM_BOT_TOKEN (required when NOTIFIER_PROVIDER=telegram)"
+                    )
+                if not self.telegram_chat_id.strip():
+                    missing.append(
+                        "TELEGRAM_CHAT_ID (required when NOTIFIER_PROVIDER=telegram)"
+                    )
 
         if self.telephony_provider == "twilio":
             for env_name, val in (

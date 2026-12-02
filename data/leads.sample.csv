@@ -1,0 +1,7 @@
+name,phone,source,enquiry_property,enquiry_date,consent_source,preferred_language
+Rahul Sharma,+91 98765-43210,website,Dani Residency Greater Noida West,2026-12-01,website_form_optin,hinglish
+प्रिया वर्मा,09811122334,99acres,Dani Enclave Techzone 4,2026-12-01,99acres_enquiry_form,hi
+Amit Verma,919988776655,referral,Dani Residency Greater Noida West,2026-12-01,referral_consent,en
+Bad Phone,12345,website,Dani Residency,2026-12-01,website_form_optin,en
+Rahul Duplicate,9876543210,magicbricks,Dani Residency,2026-12-01,portal_optin,hinglish
+No Consent Lead,9822334455,cold_list,Dani Residency,2026-12-01,,hinglish

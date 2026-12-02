@@ -22,6 +22,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from dani_voice.config import ConfigurationError, Settings, load_settings
+from dani_voice.providers.factory import build_notifier
 from dani_voice.utils.logger import get_logger
 
 logger = get_logger("dani_voice.check_setup")
@@ -251,8 +252,13 @@ async def _check_telephony(settings: Settings) -> tuple[str, str]:
 
 
 async def _check_notifier(settings: Settings) -> tuple[str, str]:
-    if settings.notifier_provider == "console":
-        return "PASS", "console notifier configured"
+    if not settings.alerts_enabled or settings.notifier_provider == "none":
+        return "SKIP", "alerts disabled (ALERTS_ENABLED=false or NOTIFIER_PROVIDER=none)"
+    if settings.notifier_provider in {"console", "smtp", "telegram"}:
+        t0 = time.perf_counter()
+        ok, detail = await build_notifier(settings).health_check()
+        ms = round((time.perf_counter() - t0) * 1000, 1)
+        return ("PASS" if ok else "FAIL"), f"{detail} ({ms} ms)"
     url = settings.notifier_webhook_url.strip()
     if not url:
         return "FAIL", "NOTIFIER_WEBHOOK_URL not set"
