@@ -27,6 +27,7 @@ from dani_voice.models.call import (
 )
 from dani_voice.models.lead import Lead
 from dani_voice.providers.base import LLMProvider, LLMRequest, LLMResponse
+from dani_voice.storage.dnc import is_opt_out_message
 from dani_voice.utils.logger import write_call_audit_log
 
 _CLAUSE_BOUNDARY_RE = re.compile(r"^(.*?[.!?।])(?:\s+(.*))?$", re.DOTALL)
@@ -145,6 +146,24 @@ class TextConversationOrchestrator:
                 ended=True,
             )
 
+        # Deterministic DND opt-out cut-off ("not interested", "stop calling", "do not call again").
+        if is_opt_out_message(cleaned_input):
+            opt_tc = self.state_machine.apply_tool_call("mark_not_interested", {})
+            end_tc = self.state_machine.apply_tool_call("end_call", {"reason": "not_interested"})
+            closing = self._polite_closing("not_interested")
+            self.history.append(ChatMessage(role="assistant", content=closing))
+            self._record_turn(speaker="agent", text=closing, llm_ms=0.0, cost_usd=0.0)
+            if on_clause is not None:
+                await on_clause(closing)
+            return TurnOutput(
+                reply_text=closing,
+                state=self.state_machine.state,
+                language=self.state_machine.language,
+                lead_score=self.state_machine.current_lead_score(),
+                tool_calls=[opt_tc, end_tc],
+                ended=True,
+            )
+
         grounded_facts = self.kb.search(cleaned_input)
         executed_tools: list[ExecutedToolCall] = []
         total_llm_ms = 0.0
@@ -167,6 +186,9 @@ class TextConversationOrchestrator:
                     lead_context={
                         "lead_id": self.state_machine.lead.lead_id,
                         "known_name_hint": self.state_machine.lead.contact.full_name,
+                        "enquiry_property": self.state_machine.lead.source.enquiry_property,
+                        "source_channel": self.state_machine.lead.source.channel,
+                        "enquiry_date": self.state_machine.lead.source.enquiry_date,
                         "phone_masked": self.state_machine.lead.contact.phone_masked,
                         "collected_fields": dict(self.state_machine.collected_fields),
                         "next_field": self.state_machine.next_target_field(),

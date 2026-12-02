@@ -9,7 +9,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from dani_voice.models.call import ChatMessage
-from dani_voice.models.lead import Lead, SiteVisitBooking
+from dani_voice.models.lead import CallSheetRow, Lead, SiteVisitBooking
 
 
 class STTResult(BaseModel):
@@ -96,11 +96,23 @@ class CallInitResult(BaseModel):
 class NotificationEvent(BaseModel):
     """Event dispatched to a human sales manager or alert channel."""
 
-    event_type: Literal["site_visit_booked", "callback_requested", "hot_lead_escalation"]
+    event_type: Literal[
+        "site_visit_booked",
+        "callback_requested",
+        "hot_lead_escalation",
+        "warm_daily_digest",
+    ]
     lead_id: str
     lead_name: str
     phone_masked: str
     summary: str
+    location: str = ""
+    budget: str = ""
+    bhk: str = ""
+    timeline: str = ""
+    visit_slot: str = ""
+    lead_score: str = ""
+    phone_e164: str | None = None
     booking: SiteVisitBooking | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
@@ -228,6 +240,10 @@ class LeadStore(ABC):
     async def record_site_visit(self, lead_id: str, booking: SiteVisitBooking) -> None:
         """Store a confirmed site visit booking on the lead record."""
 
+    async def record_call_row(self, row: CallSheetRow) -> None:
+        """Append one call outcome row (default no-op for stores without per-call sheet rows)."""
+        return
+
     @abstractmethod
     async def health_check(self) -> tuple[bool, str]:
         """Verify store connectivity and return `(ok, detail_message)`."""
@@ -241,6 +257,18 @@ class Notifier(ABC):
     @abstractmethod
     async def notify(self, event: NotificationEvent) -> None:
         """Deliver a lead/booking notification to the configured manager channel."""
+
+    async def send_digest(self, subject: str, body: str) -> None:
+        """Deliver a formatted daily digest message; defaults to wrapping `notify`."""
+        await self.notify(
+            NotificationEvent(
+                event_type="warm_daily_digest",
+                lead_id="digest",
+                lead_name=subject,
+                phone_masked="N/A",
+                summary=body,
+            )
+        )
 
     @abstractmethod
     async def health_check(self) -> tuple[bool, str]:

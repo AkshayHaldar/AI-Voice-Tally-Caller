@@ -8,14 +8,25 @@ from typing import Literal
 
 from dani_voice.config import Settings
 from dani_voice.providers.base import (
+    LeadStore,
     LLMProvider,
+    Notifier,
     STTProvider,
     STTResult,
     TTSProvider,
     TTSResult,
 )
+from dani_voice.providers.crm.google_sheets import GoogleSheetsLeadStore
+from dani_voice.providers.crm.local_json import LocalJsonCRMProvider
+from dani_voice.providers.crm.webhook import WebhookCRMProvider, WebhookNotifier
 from dani_voice.providers.llm.gemini import GeminiLLMProvider
 from dani_voice.providers.llm.mock import MockLLMProvider
+from dani_voice.providers.notifications import (
+    ConsoleNotifier,
+    NullNotifier,
+    SmtpEmailNotifier,
+    TelegramNotifier,
+)
 from dani_voice.providers.stt.google import GoogleSTTProvider
 from dani_voice.providers.stt.mock import MockSTTProvider
 from dani_voice.providers.stt.nvidia_nim import NvidiaNimSTTProvider
@@ -24,6 +35,8 @@ from dani_voice.providers.tts.google import GoogleTTSProvider
 from dani_voice.providers.tts.mock import MockTTSProvider
 from dani_voice.providers.tts.nvidia_nim import NvidiaNimTTSProvider
 from dani_voice.providers.tts.sarvam import SarvamTTSProvider
+from dani_voice.storage.dnc import DNCRegistry
+from dani_voice.storage.sqlite_store import SQLiteLeadStore
 from dani_voice.utils.logger import get_logger
 
 logger = get_logger("dani_voice.factory")
@@ -252,3 +265,62 @@ def build_tts_provider(
         return primary
     fallback = _instantiate_tts(settings.tts_fallback_provider, settings)
     return FallbackTTSProvider(primary=primary, fallback=fallback)
+
+
+def build_lead_store(
+    settings: Settings,
+    *,
+    sqlite_store: SQLiteLeadStore | None = None,
+    dnc_registry: DNCRegistry | None = None,
+) -> LeadStore:
+    """Instantiate the configured `LeadStore` adapter."""
+    sqlite_inst = sqlite_store or SQLiteLeadStore(settings.sqlite_db_path)
+    dnc_inst = dnc_registry or DNCRegistry(settings.dnc_csv_path)
+
+    if settings.lead_store_provider == "google_sheets":
+        return GoogleSheetsLeadStore(
+            spreadsheet_id=settings.google_sheets_id,
+            service_account_json_path=settings.google_service_account_json_path,
+            worksheet_name=settings.google_sheets_worksheet,
+            backup_path=settings.leads_backup_path,
+            sqlite_store=sqlite_inst,
+            dnc_registry=dnc_inst,
+        )
+    if settings.lead_store_provider == "local_json":
+        return LocalJsonCRMProvider(
+            json_path=settings.leads_json_path,
+            backup_path=settings.leads_backup_path,
+            sqlite_store=sqlite_inst,
+            dnc_registry=dnc_inst,
+        )
+    if settings.lead_store_provider == "webhook":
+        return WebhookCRMProvider(webhook_url=settings.notifier_webhook_url)
+    raise ValueError(f"Unsupported lead_store_provider '{settings.lead_store_provider}'")
+
+
+def build_notifier(settings: Settings) -> Notifier:
+    """Instantiate the configured `Notifier`, returning `NullNotifier` when alerts are disabled."""
+    if not settings.alerts_enabled or settings.notifier_provider == "none":
+        return NullNotifier()
+    if settings.notifier_provider == "console":
+        return ConsoleNotifier(include_full_phone=False)
+    if settings.notifier_provider == "smtp":
+        return SmtpEmailNotifier(
+            host=settings.smtp_host,
+            port=settings.smtp_port,
+            username=settings.smtp_user,
+            password=settings.smtp_password,
+            sender=settings.smtp_from,
+            recipient=settings.alert_recipient_email,
+            use_tls=settings.smtp_use_tls,
+            include_full_phone=settings.alert_include_full_phone,
+        )
+    if settings.notifier_provider == "telegram":
+        return TelegramNotifier(
+            bot_token=settings.telegram_bot_token,
+            chat_id=settings.telegram_chat_id,
+            include_full_phone=settings.alert_include_full_phone,
+        )
+    if settings.notifier_provider == "webhook":
+        return WebhookNotifier(webhook_url=settings.notifier_webhook_url)
+    raise ValueError(f"Unsupported notifier_provider '{settings.notifier_provider}'")

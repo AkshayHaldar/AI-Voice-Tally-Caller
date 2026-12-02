@@ -1,0 +1,9 @@
+{
+  "name": ["name", "full_name", "lead_name", "customer_name"],
+  "phone": ["phone", "mobile", "phone_number", "contact", "whatsapp_number"],
+  "source": ["source", "channel", "lead_source"],
+  "enquiry_property": ["enquiry_property", "property", "project", "project_name"],
+  "enquiry_date": ["enquiry_date", "date", "created_at"],
+  "consent_source": ["consent_source", "consent", "opt_in_source"],
+  "preferred_language": ["preferred_language", "language", "lang"]
+}

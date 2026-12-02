@@ -13,7 +13,9 @@ _PRICE_CLAIM_RE = re.compile(
     r"(?:₹\s*\d[\d,\.]*|\brs\.?\s*\d[\d,\.]*|\binr\s*\d[\d,\.]*|"
     r"\b\d+(?:\.\d+)?\s*(?:lakh|lakhs|lac|lacs|crore|crores|cr)\b|"
     r"\b\d+(?:\.\d+)?\s*%\s*(?:discount|off|roi|return|interest)\b|"
-    r"\brera\s*(?:no|number|id|#|:)?\s*[a-z0-9\-/]{4,})",
+    r"\brera\s*(?:no|number|id|#|:)?\s*[a-z0-9\-/]{4,}|"
+    r"\b\d+\s+(?:units?|flats?|plots?|villas?)\s+(?:available|left|remaining)\b|"
+    r"\bonly\s+\d+\s+(?:units?|flats?|plots?|villas?|left)\b)",
     re.IGNORECASE,
 )
 _LOAN_PROMISE_RE = re.compile(
@@ -56,7 +58,15 @@ def _collect_allowed_claims(
 ) -> str:
     pieces: list[str] = [allowed_user_text.lower()]
     for fact in grounded_facts:
-        for key in ("starting_price_display", "rera_number", "possession_status", "highlights"):
+        for key in (
+            "starting_price_display",
+            "rera_number",
+            "possession_status",
+            "status",
+            "size_sqft",
+            "highlights",
+            "amenities",
+        ):
             val = fact.get(key)
             if isinstance(val, str):
                 pieces.append(val.lower())
