@@ -44,18 +44,26 @@ python scripts/check_setup.py
 
 This runs one minimal test request against each configured key (Gemini, NVIDIA NIM, Sarvam, Google Sheets, and Telephony) and prints `PASS` / `FAIL` / `SKIP` per provider.
 
-### 4. Run the text conversation simulator (Riya)
+### 4. Run the text or voice conversation simulator (Riya)
 
-Test the full Hinglish/Hindi/English conversation brain, tool calling, guardrails, and HOT/WARM/COLD lead scoring in text mode:
+Test the full Hinglish/Hindi/English conversation brain, tool calling, guardrails, and HOT/WARM/COLD lead scoring in **text mode**:
 
 ```powershell
 python scripts/chat_sim.py
 ```
 
-Or run offline without API calls using `--mock`:
+Or run a **live laptop mic & speaker call** (Pipecat + Silero VAD + Sarvam STT/TTS + Gemini):
 
 ```powershell
-python scripts/chat_sim.py --mock
+python scripts/voice_sim.py
+python scripts/voice_sim.py --provider sarvam --sample-rate 16000
+python scripts/voice_sim.py --provider google --sample-rate 8000
+```
+
+Benchmark all configured STT/TTS providers across 10 Hindi/Hinglish/English/budget phrases (saving WAV samples to `data/tts_samples/`):
+
+```powershell
+python scripts/compare_providers.py
 ```
 
 ### 5. Run unit tests

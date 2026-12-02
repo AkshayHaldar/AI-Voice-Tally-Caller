@@ -4,12 +4,19 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
 
 from dani_voice.models.call import ChatMessage
-from dani_voice.providers.base import LLMProvider, LLMRequest, LLMResponse, ToolCall
+from dani_voice.providers.base import (
+    LLMProvider,
+    LLMRequest,
+    LLMResponse,
+    LLMStreamEvent,
+    ToolCall,
+)
 from dani_voice.utils.cost import estimate_llm_cost_usd
 
 
@@ -37,10 +44,7 @@ class GeminiLLMProvider(LLMProvider):
         self._timeout = timeout_sec
         self._base_url = base_url.rstrip("/")
 
-    async def generate_turn(self, request: LLMRequest) -> LLMResponse:
-        """Call Gemini `generateContent` with system prompt, grounded facts, history, and tools."""
-        url = f"{self._base_url}/models/{self._model}:generateContent"
-
+    def _build_payload(self, request: LLMRequest) -> dict[str, Any]:
         system_sections = [
             request.system_prompt.strip(),
             "## Current Turn State & Next Required Field\n" + request.state_instruction,
@@ -71,6 +75,12 @@ class GeminiLLMProvider(LLMProvider):
                 }
             ]
             payload["toolConfig"] = {"functionCallingConfig": {"mode": "AUTO"}}
+        return payload
+
+    async def generate_turn(self, request: LLMRequest) -> LLMResponse:
+        """Call Gemini `generateContent` with system prompt, grounded facts, history, and tools."""
+        url = f"{self._base_url}/models/{self._model}:generateContent"
+        payload = self._build_payload(request)
 
         t0 = time.perf_counter()
         async with httpx.AsyncClient(timeout=self._timeout) as client:
@@ -119,6 +129,72 @@ class GeminiLLMProvider(LLMProvider):
             output_tokens=out_tokens,
             latency_ms=latency_ms,
             estimated_cost_usd=cost_usd,
+        )
+
+    async def stream_generate_turn(self, request: LLMRequest) -> AsyncIterator[LLMStreamEvent]:
+        """Stream Gemini SSE deltas (`streamGenerateContent?alt=sse`) for low-latency TTS."""
+        url = f"{self._base_url}/models/{self._model}:streamGenerateContent?alt=sse"
+        payload = self._build_payload(request)
+
+        text_chunks: list[str] = []
+        tool_calls: list[ToolCall] = []
+        in_tokens = 0
+        out_tokens = 0
+        t0 = time.perf_counter()
+
+        async with httpx.AsyncClient(timeout=self._timeout) as client, client.stream(
+            "POST",
+            url,
+            headers={"x-goog-api-key": self._api_key},
+            json=payload,
+        ) as resp:
+            if resp.status_code != 200:
+                body = await resp.aread()
+                raise GeminiLLMError(
+                    f"Gemini stream HTTP {resp.status_code}: {body.decode('utf-8', 'ignore')[:400]}"
+                )
+
+            async for line in resp.aiter_lines():
+                if not line.startswith("data:"):
+                    continue
+                raw_json = line[5:].strip()
+                if not raw_json or raw_json == "[DONE]":
+                    continue
+                event = json.loads(raw_json)
+                usage = event.get("usageMetadata") or {}
+                if usage:
+                    in_tokens = int(usage.get("promptTokenCount", in_tokens))
+                    out_tokens = int(usage.get("candidatesTokenCount", out_tokens))
+                candidates = event.get("candidates") or []
+                if not candidates:
+                    continue
+                for part in candidates[0].get("content", {}).get("parts", []):
+                    delta = part.get("text")
+                    if isinstance(delta, str) and delta:
+                        text_chunks.append(delta)
+                        yield LLMStreamEvent(text_delta=delta)
+                    if "functionCall" in part:
+                        fc = part["functionCall"]
+                        tool_calls.append(
+                            ToolCall(
+                                name=fc.get("name", ""),
+                                arguments=fc.get("args") or {},
+                                thought_signature=part.get("thoughtSignature"),
+                            )
+                        )
+
+        latency_ms = round((time.perf_counter() - t0) * 1000, 2)
+        cost_usd = estimate_llm_cost_usd(in_tokens, out_tokens, self.provider_name)
+        yield LLMStreamEvent(
+            done_response=LLMResponse(
+                reply_text="".join(text_chunks).strip(),
+                tool_calls=tool_calls,
+                detected_language=request.preferred_language,
+                input_tokens=in_tokens,
+                output_tokens=out_tokens,
+                latency_ms=latency_ms,
+                estimated_cost_usd=cost_usd,
+            )
         )
 
     @staticmethod

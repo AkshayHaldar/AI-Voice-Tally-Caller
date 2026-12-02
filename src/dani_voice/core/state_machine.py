@@ -279,8 +279,8 @@ class ConversationStateMachine:
         self.disclosure_delivered = True
         self.language = "hinglish"
         return (
-            "Namaste! Main Riya bol rahi hoon, Dani Enterprises Greater Noida se ek automated assistant. "
-            "Kya main aapki property requirement par 2 minute baat kar sakti hoon?"
+            "Namaste! Main Riya hoon, Dani Enterprises se automated assistant. "
+            "Kya aapki property enquiry par do minute baat ho sakti hai?"
         )
 
     def missing_fields(self) -> list[str]:
