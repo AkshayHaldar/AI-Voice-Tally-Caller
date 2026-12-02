@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -24,8 +26,10 @@ from dani_voice.models.call import (
     TurnRecord,
 )
 from dani_voice.models.lead import Lead
-from dani_voice.providers.base import LLMProvider, LLMRequest
+from dani_voice.providers.base import LLMProvider, LLMRequest, LLMResponse
 from dani_voice.utils.logger import write_call_audit_log
+
+_CLAUSE_BOUNDARY_RE = re.compile(r"^(.*?[.!?।])(?:\s+(.*))?$", re.DOTALL)
 
 
 @dataclass
@@ -95,11 +99,24 @@ class TextConversationOrchestrator:
             lead_score=self.state_machine.current_lead_score(),
         )
 
-    async def handle_user_message(self, user_text: str) -> TurnOutput:
-        """Process one caller utterance, execute any tool calls, apply guardrails, and reply."""
+    async def handle_user_message(
+        self,
+        user_text: str,
+        *,
+        on_clause: Callable[[str], Awaitable[None]] | None = None,
+    ) -> TurnOutput:
+        """Process one caller utterance, execute any tool calls, apply guardrails, and reply.
+
+        Args:
+            user_text: Transcribed or typed caller utterance.
+            on_clause: Optional async callback invoked as complete sentences/clauses stream in
+                (checked through `enforce_turn_guardrails` before emission).
+        """
         cleaned_input = user_text.strip()
         if not cleaned_input:
             prompt_again = "Maaf kijiye, aapki awaaz clear nahi aayi. Kya aap phir se bol sakte hain?"
+            if on_clause is not None:
+                await on_clause(prompt_again)
             return TurnOutput(
                 reply_text=prompt_again,
                 state=self.state_machine.state,
@@ -117,6 +134,8 @@ class TextConversationOrchestrator:
             closing = self._polite_closing("abusive_caller")
             self.history.append(ChatMessage(role="assistant", content=closing))
             self._record_turn(speaker="agent", text=closing, llm_ms=0.0, cost_usd=0.0)
+            if on_clause is not None:
+                await on_clause(closing)
             return TurnOutput(
                 reply_text=closing,
                 state=self.state_machine.state,
@@ -131,7 +150,11 @@ class TextConversationOrchestrator:
         total_llm_ms = 0.0
         total_cost = 0.0
         raw_reply = ""
+        streamed_clauses: list[str] = []
         history_checkpoint = len(self.history)
+        allowed_user_blob = " ".join(
+            [cleaned_input, self.state_machine.collected_fields.get("budget_range", "")]
+        )
 
         # Up to 2 LLM rounds: initial turn -> optional tool execution -> follow-up spoken reply.
         try:
@@ -153,7 +176,18 @@ class TextConversationOrchestrator:
                     preferred_language=self.state_machine.language,
                     max_tokens=180,
                 )
-                response = await self.llm.generate_turn(request)
+                if on_clause is not None:
+                    response, round_clauses = await self._stream_round(
+                        request=request,
+                        grounded_facts=grounded_facts,
+                        allowed_user_blob=allowed_user_blob,
+                        on_clause=on_clause,
+                        max_clauses_already=len(streamed_clauses),
+                    )
+                    streamed_clauses.extend(round_clauses)
+                else:
+                    response = await self.llm.generate_turn(request)
+
                 total_llm_ms += response.latency_ms
                 total_cost += response.estimated_cost_usd
 
@@ -204,10 +238,6 @@ class TextConversationOrchestrator:
             else:
                 raw_reply = self.state_machine.next_question_text()
 
-        # Allow numbers echoed from caller's own input or already collected budget.
-        allowed_user_blob = " ".join(
-            [cleaned_input, self.state_machine.collected_fields.get("budget_range", "")]
-        )
         guardrailed = enforce_turn_guardrails(
             raw_reply,
             grounded_facts=grounded_facts,
@@ -217,6 +247,9 @@ class TextConversationOrchestrator:
                 "" if self.state_machine.ended else self.state_machine.next_question_text()
             ),
         )
+
+        if on_clause is not None and not streamed_clauses and guardrailed.text:
+            await on_clause(guardrailed.text)
 
         # Ensure history closes with spoken assistant reply if the loop broke after tool calls.
         if not self.history or self.history[-1].role != "assistant" or not self.history[-1].content:
@@ -240,6 +273,76 @@ class TextConversationOrchestrator:
             estimated_cost_usd=round(total_cost, 6),
             guardrail_reasons=guardrailed.reasons,
         )
+
+    async def _stream_round(
+        self,
+        *,
+        request: LLMRequest,
+        grounded_facts: list[dict[str, object]],
+        allowed_user_blob: str,
+        on_clause: Callable[[str], Awaitable[None]],
+        max_clauses_already: int,
+    ) -> tuple[LLMResponse, list[str]]:
+        """Stream LLM text deltas into safe sentence clauses for TTS playback."""
+        buffer = ""
+        emitted: list[str] = []
+        question_sent = False
+        final_response: LLMResponse | None = None
+
+        async for event in self.llm.stream_generate_turn(request):
+            if event.text_delta:
+                buffer += event.text_delta
+                while True:
+                    match = _CLAUSE_BOUNDARY_RE.match(buffer.lstrip())
+                    if not match:
+                        break
+                    sentence = match.group(1).strip()
+                    remainder = match.group(2) or ""
+                    # Merge tiny 1-2 word openers ("Bilkul!", "Great!") with the next sentence
+                    # without altering whitespace in `buffer`.
+                    if len(sentence) < 25:
+                        break
+                    buffer = remainder
+                    if max_clauses_already + len(emitted) >= 2:
+                        continue
+                    if "?" in sentence and question_sent:
+                        continue
+                    checked = enforce_turn_guardrails(
+                        sentence,
+                        grounded_facts=grounded_facts,
+                        language=self.state_machine.language,
+                        allowed_user_text=allowed_user_blob,
+                        next_question_fallback="",
+                    )
+                    if checked.text:
+                        if "?" in checked.text:
+                            question_sent = True
+                        emitted.append(checked.text)
+                        await on_clause(checked.text)
+            if event.done_response is not None:
+                final_response = event.done_response
+
+        if final_response is None:
+            final_response = LLMResponse(reply_text=buffer.strip())
+
+        if (
+            not final_response.tool_calls
+            and buffer.strip()
+            and (max_clauses_already + len(emitted)) < 2
+            and not ("?" in buffer and question_sent)
+        ):
+            checked = enforce_turn_guardrails(
+                buffer.strip(),
+                grounded_facts=grounded_facts,
+                language=self.state_machine.language,
+                allowed_user_text=allowed_user_blob,
+                next_question_fallback="",
+            )
+            if checked.text:
+                emitted.append(checked.text)
+                await on_clause(checked.text)
+
+        return final_response, emitted
 
     def finalize_call(self, logs_dir: Path | str = Path("logs/calls")) -> Path:
         """Compute call latency/cost totals and persist the masked JSONL audit log."""

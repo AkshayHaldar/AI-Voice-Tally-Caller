@@ -45,8 +45,10 @@ class Settings(BaseModel):
 
     # Active provider selectors
     llm_provider: Literal["gemini", "nvidia_nim", "mock"] = "gemini"
-    stt_provider: Literal["sarvam", "google", "mock"] = "sarvam"
-    tts_provider: Literal["sarvam", "google", "mock"] = "sarvam"
+    stt_provider: Literal["sarvam", "google", "nvidia_nim", "mock"] = "sarvam"
+    tts_provider: Literal["sarvam", "google", "nvidia_nim", "mock"] = "sarvam"
+    stt_fallback_provider: Literal["sarvam", "google", "nvidia_nim", "mock", "none"] = "google"
+    tts_fallback_provider: Literal["sarvam", "google", "nvidia_nim", "mock", "none"] = "google"
     lead_store_provider: Literal["google_sheets", "local_json", "webhook"] = "google_sheets"
     notifier_provider: Literal["console", "webhook"] = "console"
     telephony_provider: Literal["exotel", "twilio", "mock"] = "mock"
@@ -59,9 +61,17 @@ class Settings(BaseModel):
     nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
     nvidia_model: str = "nvidia/nemotron-3.5-lightning-30b-a3b"
 
+    # Optional experimental NVIDIA Speech NIM settings (Preview)
+    nvidia_asr_url: str = ""
+    nvidia_asr_function_id: str = ""
+    nvidia_tts_url: str = ""
+    nvidia_tts_function_id: str = ""
+    nvidia_tts_voice: str = "Magpie-Multilingual.HI-IN.Aria"
+
     # Sarvam credentials
     sarvam_api_key: str = ""
-    sarvam_stt_model: str = "saarika:v2.5"
+    sarvam_stt_model: str = "saaras:v4"
+    sarvam_stt_mode: str = "codemix"
     sarvam_tts_model: str = "bulbul:v3"
     sarvam_tts_speaker: str = "priya"
 
@@ -85,6 +95,9 @@ class Settings(BaseModel):
     manager_default_name: str = "Sales Manager"
 
     # Operational & safety limits
+    audio_sample_rate: Literal[8000, 16000] = 16000
+    silence_prompt_seconds: float = Field(default=6.0, ge=2.0, le=30.0)
+    silence_hangup_seconds: float = Field(default=12.0, ge=4.0, le=60.0)
     max_call_seconds: int = Field(default=180, ge=30, le=900)
     daily_call_limit: int = Field(default=50, ge=1, le=5000)
     calling_hours_start_ist: str = "09:00"
@@ -105,6 +118,12 @@ class Settings(BaseModel):
             missing.append("GEMINI_API_KEY (required when LLM_PROVIDER=gemini)")
         if self.llm_provider == "nvidia_nim" and not self.nvidia_api_key.strip():
             missing.append("NVIDIA_API_KEY (required when LLM_PROVIDER=nvidia_nim)")
+        if (self.stt_provider == "nvidia_nim" or self.tts_provider == "nvidia_nim") and not (
+            self.nvidia_api_key.strip()
+        ):
+            missing.append(
+                "NVIDIA_API_KEY (required when STT_PROVIDER or TTS_PROVIDER is nvidia_nim)"
+            )
 
         if (self.stt_provider == "sarvam" or self.tts_provider == "sarvam") and not (
             self.sarvam_api_key.strip()

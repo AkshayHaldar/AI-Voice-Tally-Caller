@@ -38,6 +38,7 @@ htmlcov/
 # Runtime Data & Logs (may contain sensitive call/lead data)
 logs/*
 !logs/.gitkeep
+data/tts_samples/
 *.db
 *.sqlite3
 secrets/

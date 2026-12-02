@@ -105,6 +105,13 @@ class NotificationEvent(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+class LLMStreamEvent(BaseModel):
+    """Streaming chunk or final turn response emitted by `LLMProvider.stream_generate_turn`."""
+
+    text_delta: str = ""
+    done_response: LLMResponse | None = None
+
+
 class LLMProvider(ABC):
     """Abstract interface for dialogue generation and slot extraction providers."""
 
@@ -113,6 +120,13 @@ class LLMProvider(ABC):
     @abstractmethod
     async def generate_turn(self, request: LLMRequest) -> LLMResponse:
         """Generate a short, grounded conversational reply and extracted slots."""
+
+    async def stream_generate_turn(self, request: LLMRequest) -> AsyncIterator[LLMStreamEvent]:
+        """Stream partial text tokens then yield final `done_response`; defaults to non-streaming."""
+        resp = await self.generate_turn(request)
+        if resp.reply_text:
+            yield LLMStreamEvent(text_delta=resp.reply_text)
+        yield LLMStreamEvent(done_response=resp)
 
     @abstractmethod
     async def health_check(self) -> tuple[bool, str]:
@@ -168,6 +182,21 @@ class TTSProvider(ABC):
         sample_rate: int = 8000,
     ) -> TTSResult:
         """Synthesize speech audio for the given short text."""
+
+    async def stream_synthesize(
+        self,
+        text: str,
+        language: Literal["hi", "en", "hinglish"] = "hinglish",
+        voice_id: str | None = None,
+        sample_rate: int = 8000,
+    ) -> AsyncIterator[TTSResult]:
+        """Stream synthesized audio chunks; defaults to yielding one full `synthesize` chunk."""
+        yield await self.synthesize(
+            text=text,
+            language=language,
+            voice_id=voice_id,
+            sample_rate=sample_rate,
+        )
 
     @abstractmethod
     async def health_check(self) -> tuple[bool, str]:
